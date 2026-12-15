@@ -116,18 +116,6 @@ class MasterDelete
         ) as $r) {
             $out[] = '商品「' . $r['name'] . '」の構成';
         }
-        foreach (Db::all(
-            "SELECT DISTINCT j.customer_name, j.delivery_date, p.name AS product_name
-               FROM job_parts jp
-               JOIN jobs j ON j.id = jp.job_id
-               JOIN job_items ji ON ji.id = jp.job_item_id
-               JOIN products p ON p.id = ji.product_id
-              WHERE jp.part_id = ? AND j.status = 'open'
-              ORDER BY j.delivery_date",
-            [$id]
-        ) as $r) {
-            $out[] = self::jobLabel($r);
-        }
         return $out;
     }
 
@@ -140,23 +128,6 @@ class MasterDelete
         ) as $r) {
             $out[] = '原材料発注一覧（製造数 ' . View::num($r['qty']) . '）';
         }
-        foreach (Db::all(
-            "SELECT DISTINCT j.customer_name, j.delivery_date, p.name AS product_name
-               FROM job_items ji
-               JOIN jobs j ON j.id = ji.job_id
-               JOIN products p ON p.id = ji.product_id
-              WHERE ji.product_id = ? AND j.status = 'open'
-              ORDER BY j.delivery_date",
-            [$id]
-        ) as $r) {
-            $out[] = self::jobLabel($r);
-        }
         return $out;
-    }
-
-    private static function jobLabel(array $r): string
-    {
-        return '進行中の発注（' . trim(($r['customer_name'] ?? '') . ' ' . $r['product_name'])
-            . '・納品 ' . Clock::d($r['delivery_date']) . '）';
     }
 }
