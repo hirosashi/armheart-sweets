@@ -15,8 +15,8 @@ use App\Core\View;
 <div class="login-box">
   <h1 class="login-title"><?= View::e($title ?? 'エラー') ?></h1>
   <p class="page-lead"><?= View::e($message ?? '') ?></p>
-  <a class="btn btn-primary btn-wide" href="<?= View::e(App::url(Auth::check() ? '/' : '/login')) ?>">
-    <?= Auth::check() ? 'ホームへもどる' : 'ログイン画面へ' ?>
+  <a class="btn btn-primary btn-wide" href="<?= View::e(App::url(Auth::check() ? '/sheets' : '/login')) ?>">
+    <?= Auth::check() ? '原材料発注一覧へもどる' : 'ログイン画面へ' ?>
   </a>
 </div>
 </body>

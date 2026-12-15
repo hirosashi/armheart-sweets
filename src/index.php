@@ -84,5 +84,5 @@ try {
         'message' => App::config('debug')
             ? $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')'
             : 'システムの内部でエラーが発生しました。時間をおいてやり直してください。',
-    ]);
+    ], false);
 }
