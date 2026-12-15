@@ -34,9 +34,6 @@ $diffCell = static function (array $r): string {
         : '<td class="auto num judge-short">あと ' . View::e(View::num(-$d, 2)) . ' ' . View::e($r['purchase_unit']) . '</td>';
 };
 ?>
-<div class="easy-band">かんたん画面（Excelと同じ並び）　黄色の欄に入力して「保存」を押すと、材料・配合・発注・在庫の画面にも反映されます。
-  <a href="<?= View::e(App::url('/products/show?id=' . (int)$sheet['product_id'])) ?>">今までの画面（商品と配合）へ</a></div>
-
 <form method="post" action="<?= View::e(App::url('/sheets/save')) ?>" id="sheet-form">
 <?= Csrf::field() ?>
 <input type="hidden" name="id" value="<?= (int)$sheet['id'] ?>">
@@ -190,3 +187,8 @@ $diffCell = static function (array $r): string {
 <p><button class="btn btn-primary">保存</button></p>
 </fieldset>
 </form>
+
+<?php if ($canEdit && $usages === []):
+    $deleteAction = '/sheets/delete'; $deleteId = (int)$sheet['id']; $deleteLabel = 'この原材料発注一覧';
+    require __DIR__ . '/../_parts/delete_box.php';
+endif; ?>

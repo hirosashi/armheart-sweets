@@ -14,12 +14,9 @@ class Auth
     private const EDIT_PERMISSIONS = [
         'recipe'     => ['admin'],
         'parts'      => ['admin', 'production'],
-        'progress'   => ['admin', 'production'],
-        'require'    => ['admin', 'purchase'],
         'order'      => ['admin', 'purchase'],
         'stock'      => ['admin', 'purchase'],
         'material'   => ['admin', 'purchase'],
-        'master'     => ['admin'],
         'user'       => ['admin'],
     ];
 

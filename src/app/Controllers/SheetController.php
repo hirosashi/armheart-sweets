@@ -139,7 +139,54 @@ class SheetController
             'vendors'   => Db::all("SELECT DISTINCT v FROM (SELECT vendor_name AS v FROM materials WHERE vendor_name IS NOT NULL AND deleted_at IS NULL
                                     UNION SELECT vendor_name FROM purchase_orders WHERE vendor_name IS NOT NULL AND deleted_at IS NULL) t ORDER BY v"),
             'canEdit'   => Auth::can('order'),
+            'usages'    => self::sheetUsages((int)$sheet['id']),
         ]);
+    }
+
+    public static function delete(): void
+    {
+        self::guard('/sheets');
+        $id    = (int)($_POST['id'] ?? 0);
+        $sheet = OrderSheet::find($id);
+        if ($sheet === null) {
+            App::redirect('/sheets');
+        }
+        $usages = self::sheetUsages($id);
+        if ($usages !== []) {
+            Session::flash('warn', '発注があるため削除できません。');
+            App::redirect('/sheets/show?id=' . $id);
+        }
+        $pdo = Db::conn();
+        $pdo->beginTransaction();
+        try {
+            Db::exec(
+                'UPDATE order_sheets SET deleted_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL',
+                [Clock::now(), Auth::id(), $id]
+            );
+            OperationLog::write('delete', 'order_sheets', (string)$id, '原材料発注一覧を削除しました：' . $sheet['product_name']);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+        Session::flash('info', '原材料発注一覧を削除しました。');
+        App::redirect('/sheets');
+    }
+
+    /** 紐づく発注（取消済みも含む）を返す。1件でもあればシート削除を止める */
+    private static function sheetUsages(int $id): array
+    {
+        $out = [];
+        foreach (Db::all(
+            'SELECT order_no, status FROM purchase_orders WHERE sheet_id = ? AND deleted_at IS NULL ORDER BY id',
+            [$id]
+        ) as $r) {
+            $label = OrderController::STATUS_LABELS[$r['status']] ?? $r['status'];
+            $out[] = '発注（' . $r['order_no'] . '・' . $label . '）';
+        }
+        return $out;
     }
 
     public static function export(): void

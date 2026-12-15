@@ -89,6 +89,15 @@ class MasterDelete
         ) as $r) {
             $out[] = '納品が終わっていない材料の発注（' . $r['order_no'] . '・' . $r['supplier_name'] . '）';
         }
+        foreach (Db::all(
+            'SELECT p.name FROM order_sheet_packs sp
+               JOIN order_sheets s ON s.id = sp.sheet_id AND s.deleted_at IS NULL
+               JOIN products p ON p.id = s.product_id
+              WHERE sp.material_id = ? ORDER BY p.name',
+            [$id]
+        ) as $r) {
+            $out[] = '原材料発注一覧「' . $r['name'] . '」の資材';
+        }
         $stock = (float)Db::value('SELECT IFNULL(SUM(qty),0) FROM inventory WHERE material_id = ?', [$id]);
         if ($stock > 0) {
             $unit  = (string)Db::value('SELECT unit FROM materials WHERE id = ?', [$id]);
@@ -107,18 +116,6 @@ class MasterDelete
         ) as $r) {
             $out[] = '商品「' . $r['name'] . '」の構成';
         }
-        foreach (Db::all(
-            "SELECT DISTINCT j.customer_name, j.delivery_date, p.name AS product_name
-               FROM job_parts jp
-               JOIN jobs j ON j.id = jp.job_id
-               JOIN job_items ji ON ji.id = jp.job_item_id
-               JOIN products p ON p.id = ji.product_id
-              WHERE jp.part_id = ? AND j.status = 'open'
-              ORDER BY j.delivery_date",
-            [$id]
-        ) as $r) {
-            $out[] = self::jobLabel($r);
-        }
         return $out;
     }
 
@@ -126,22 +123,11 @@ class MasterDelete
     {
         $out = [];
         foreach (Db::all(
-            "SELECT DISTINCT j.customer_name, j.delivery_date, p.name AS product_name
-               FROM job_items ji
-               JOIN jobs j ON j.id = ji.job_id
-               JOIN products p ON p.id = ji.product_id
-              WHERE ji.product_id = ? AND j.status = 'open'
-              ORDER BY j.delivery_date",
+            'SELECT id, qty FROM order_sheets WHERE product_id = ? AND deleted_at IS NULL ORDER BY id DESC',
             [$id]
         ) as $r) {
-            $out[] = self::jobLabel($r);
+            $out[] = '原材料発注一覧（製造数 ' . View::num($r['qty']) . '）';
         }
         return $out;
-    }
-
-    private static function jobLabel(array $r): string
-    {
-        return '進行中の発注（' . trim(($r['customer_name'] ?? '') . ' ' . $r['product_name'])
-            . '・納品 ' . Clock::d($r['delivery_date']) . '）';
     }
 }

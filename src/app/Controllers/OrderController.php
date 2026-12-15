@@ -39,10 +39,13 @@ class OrderController
 
         $orders = Db::all(
             "SELECT o.*, s.name AS supplier_name, c.name AS company_name,
+                    pr.name AS sheet_product_name, sh.qty AS sheet_qty,
                     (SELECT COUNT(*) FROM purchase_order_items i WHERE i.order_id = o.id) AS item_count
                FROM purchase_orders o
                LEFT JOIN suppliers s ON s.id = o.supplier_id
           LEFT JOIN companies c ON c.id = o.company_id
+          LEFT JOIN order_sheets sh ON sh.id = o.sheet_id AND sh.deleted_at IS NULL
+          LEFT JOIN products pr ON pr.id = sh.product_id
               WHERE {$where}
               ORDER BY o.order_date DESC, o.id DESC",
             $params
@@ -245,10 +248,13 @@ class OrderController
     {
         return Db::one(
             'SELECT o.*, s.name AS supplier_name, c.name AS company_name, c.zip AS company_zip,
-                    c.address AS company_address, c.tel AS company_tel, c.fax AS company_fax
+                    c.address AS company_address, c.tel AS company_tel, c.fax AS company_fax,
+                    pr.name AS sheet_product_name, sh.qty AS sheet_qty
                FROM purchase_orders o
                LEFT JOIN suppliers s ON s.id = o.supplier_id
           LEFT JOIN companies c ON c.id = o.company_id
+          LEFT JOIN order_sheets sh ON sh.id = o.sheet_id AND sh.deleted_at IS NULL
+          LEFT JOIN products pr ON pr.id = sh.product_id
               WHERE o.id = ? AND o.deleted_at IS NULL',
             [$id]
         );
