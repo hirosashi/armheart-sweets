@@ -188,7 +188,7 @@ $diffCell = static function (array $r): string {
 </fieldset>
 </form>
 
-<?php if ($canEdit):
+<?php if ($canEdit && $usages === []):
     $deleteAction = '/sheets/delete'; $deleteId = (int)$sheet['id']; $deleteLabel = 'この原材料発注一覧';
     require __DIR__ . '/../_parts/delete_box.php';
 endif; ?>
