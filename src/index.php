@@ -33,6 +33,7 @@ $router->get('/sheets',         [SheetController::class, 'index']);
 $router->post('/sheets/create', [SheetController::class, 'create']);
 $router->get('/sheets/show',    [SheetController::class, 'show']);
 $router->post('/sheets/save',   [SheetController::class, 'save']);
+$router->post('/sheets/delete', [SheetController::class, 'delete']);
 $router->get('/sheets/export',  [SheetController::class, 'export']);
 $router->post('/sheets/upload', [SheetController::class, 'upload']);
 $router->get('/sheets/import',  [SheetController::class, 'importForm']);

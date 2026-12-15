@@ -57,10 +57,6 @@ class MasterDelete
         } elseif ($type === 'product') {
             Db::exec('DELETE FROM product_parts WHERE product_id = ?', [$id]);
             Db::exec('DELETE FROM product_materials WHERE product_id = ?', [$id]);
-            Db::exec(
-                'UPDATE order_sheets SET deleted_at = ?, updated_by = ? WHERE product_id = ? AND deleted_at IS NULL',
-                [Clock::now(), Auth::id(), $id]
-            );
         }
     }
 
@@ -127,15 +123,10 @@ class MasterDelete
     {
         $out = [];
         foreach (Db::all(
-            "SELECT s.id, s.qty, COUNT(o.id) AS order_count
-               FROM order_sheets s
-               JOIN purchase_orders o ON o.sheet_id = s.id AND o.deleted_at IS NULL AND o.status <> 'canceled'
-              WHERE s.product_id = ? AND s.deleted_at IS NULL
-              GROUP BY s.id, s.qty
-              ORDER BY s.id DESC",
+            'SELECT id, qty FROM order_sheets WHERE product_id = ? AND deleted_at IS NULL ORDER BY id DESC',
             [$id]
         ) as $r) {
-            $out[] = '発注のある原材料発注一覧（製造数 ' . View::num($r['qty']) . '・発注 ' . (int)$r['order_count'] . '件）';
+            $out[] = '原材料発注一覧（製造数 ' . View::num($r['qty']) . '）';
         }
         return $out;
     }
