@@ -317,7 +317,7 @@ class OrderSheetImport
             }
             foreach ($lines as [$mid, , $r]) {
                 foreach ($r['orders'] as $o) {
-                    OrderSheet::createOrder($sheetId, $partId, $mid, $o['qty'], $o['od'], $o['dd'], $o['done']);
+                    OrderSheet::createOrder($sheetId, $partId, $mid, $o['qty'], $o['od'], $o['dd'], $o['done'], false);
                 }
             }
         }
@@ -336,7 +336,7 @@ class OrderSheetImport
                       ON DUPLICATE KEY UPDATE purpose = VALUES(purpose), use_qty = VALUES(use_qty)',
                      [$sheetId, $mid, $r['purpose'] === null ? null : mb_substr($r['purpose'], 0, 100), $r['use'], $k]);
             foreach ($r['orders'] as $o) {
-                OrderSheet::createOrder($sheetId, 0, $mid, $o['qty'], $o['od'], $o['dd'], $o['done']);
+                OrderSheet::createOrder($sheetId, 0, $mid, $o['qty'], $o['od'], $o['dd'], $o['done'], false);
             }
         }
 
@@ -346,6 +346,7 @@ class OrderSheetImport
                                'Excelの取り込み（' . ($d['stock_label'] ?: '在庫') . '）');
             }
         }
+        StockSync::seedSheet($sheetId);
         OperationLog::write('import', 'order_sheets', (string)$sheetId, 'Excelから原材料発注一覧を取り込みました：' . $d['file']);
         return $sheetId;
     }

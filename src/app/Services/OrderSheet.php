@@ -214,7 +214,7 @@ class OrderSheet
     }
 
     /** 一覧の1行ぶんの材料の発注を作る（済なら納品済にする） */
-    public static function createOrder(int $sheetId, int $partId, int $mid, float $qty, ?string $orderDate, ?string $desiredDate, bool $done): void
+    public static function createOrder(int $sheetId, int $partId, int $mid, float $qty, ?string $orderDate, ?string $desiredDate, bool $done, bool $syncStock = true): void
     {
         $m = Db::one('SELECT id, name, supplier_id, vendor_name, purchase_unit FROM materials WHERE id = ? AND deleted_at IS NULL', [$mid]);
         if ($m === null || $qty <= 0) {
@@ -234,6 +234,11 @@ class OrderSheet
             'INSERT INTO purchase_order_items (order_id, material_id, item_name, qty, unit, received_qty, sort_no) VALUES (?,?,?,?,?,?,1)',
             [$orderId, $mid, $m['name'], $qty, $m['purchase_unit'], $done ? $qty : 0]
         );
+        if ($syncStock) {
+            StockSync::syncOrder($orderId);
+        } else {
+            StockSync::seedOrder($orderId);
+        }
         OperationLog::write('create', 'purchase_orders', (string)$orderId, '原材料発注一覧から発注を作成しました');
     }
 
