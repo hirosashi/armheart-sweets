@@ -22,7 +22,7 @@ class StockSync
         }
         $active = $order['deleted_at'] === null && $order['status'] !== 'canceled';
         $items  = Db::all(
-            'SELECT i.id, i.material_id, i.received_qty, i.stocked_qty, i.stocked_unit_qty, m.purchase_qty
+            'SELECT i.id, i.material_id, i.received_qty, i.stocked_qty, i.stocked_received_qty, m.purchase_qty
                FROM purchase_order_items i
                JOIN materials m ON m.id = i.material_id
               WHERE i.order_id = ?
@@ -31,20 +31,29 @@ class StockSync
             [$orderId]
         );
         foreach ($items as $item) {
-            $before = round((float)$item['stocked_qty'], 3);
-            $factor = ($item['stocked_unit_qty'] !== null && (float)$item['stocked_unit_qty'] > 0)
-                ? (float)$item['stocked_unit_qty']
-                : ((float)$item['purchase_qty'] > 0 ? (float)$item['purchase_qty'] : 1.0);
-            $target = $active ? round((float)$item['received_qty'] * $factor, 3) : 0.0;
-            $delta  = round($target - $before, 3);
-            if (abs($delta) < self::EPS) {
+            $beforeQty = round((float)$item['stocked_qty'], 3);
+            $beforeRec = round((float)$item['stocked_received_qty'], 3);
+            $targetRec = $active ? round((float)$item['received_qty'], 3) : 0.0;
+            $diffRec   = round($targetRec - $beforeRec, 3);
+            if (abs($diffRec) < self::EPS) {
                 continue;
             }
-            self::applyDelta((int)$item['material_id'], $delta, 'receive', '納品反映（' . $order['order_no'] . '）');
-            $unitQty = $target >= self::EPS ? $factor : null;
+            $factor = (float)$item['purchase_qty'] > 0 ? (float)$item['purchase_qty'] : 1.0;
+            if ($targetRec < self::EPS) {
+                $targetQty = 0.0;
+            } elseif ($diffRec > 0) {
+                $targetQty = round($beforeQty + $diffRec * $factor, 3);
+            } else {
+                $avgUnit   = $beforeRec > self::EPS ? ($beforeQty / $beforeRec) : $factor;
+                $targetQty = round(max(0.0, $beforeQty + $diffRec * $avgUnit), 3);
+            }
+            $delta = round($targetQty - $beforeQty, 3);
+            if (abs($delta) >= self::EPS) {
+                self::applyDelta((int)$item['material_id'], $delta, 'receive', '納品反映（' . $order['order_no'] . '）');
+            }
             Db::exec(
-                'UPDATE purchase_order_items SET stocked_qty = ?, stocked_unit_qty = ? WHERE id = ?',
-                [$target, $unitQty, (int)$item['id']]
+                'UPDATE purchase_order_items SET stocked_qty = ?, stocked_received_qty = ? WHERE id = ?',
+                [$targetQty, $targetRec, (int)$item['id']]
             );
         }
     }
@@ -56,10 +65,10 @@ class StockSync
             "UPDATE purchase_order_items i
                JOIN purchase_orders o ON o.id = i.order_id
                JOIN materials m ON m.id = i.material_id
-                SET i.stocked_unit_qty = CASE
-                      WHEN o.deleted_at IS NULL AND o.status <> 'canceled' AND i.received_qty > 0
-                      THEN COALESCE(NULLIF(m.purchase_qty, 0), 1)
-                      ELSE NULL
+                SET i.stocked_received_qty = CASE
+                      WHEN o.deleted_at IS NULL AND o.status <> 'canceled'
+                      THEN i.received_qty
+                      ELSE 0
                     END,
                     i.stocked_qty = CASE
                       WHEN o.deleted_at IS NULL AND o.status <> 'canceled'
