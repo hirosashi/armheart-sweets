@@ -13,6 +13,7 @@ use App\Core\Xlsx;
 use App\Services\OrderSheet;
 use App\Services\OrderSheetImport;
 use App\Services\Orders;
+use App\Services\StockSync;
 
 /** 原材料発注一覧（Excelと同じ並びのかんたん画面） */
 class SheetController
@@ -38,9 +39,20 @@ class SheetController
             Session::flash('warn', '商品を選んでください。');
             App::redirect('/sheets');
         }
-        $id = Db::insert('INSERT INTO order_sheets (product_id, qty, created_by, updated_by) VALUES (?,?,?,?)',
-                         [$productId, $qty, Auth::id(), Auth::id()]);
-        OperationLog::write('create', 'order_sheets', (string)$id, '原材料発注一覧を作りました');
+        $pdo = Db::conn();
+        $pdo->beginTransaction();
+        try {
+            $id = Db::insert('INSERT INTO order_sheets (product_id, qty, created_by, updated_by) VALUES (?,?,?,?)',
+                             [$productId, $qty, Auth::id(), Auth::id()]);
+            StockSync::syncSheet($id);
+            OperationLog::write('create', 'order_sheets', (string)$id, '原材料発注一覧を作りました');
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
         App::redirect('/sheets/show?id=' . $id);
     }
 
@@ -163,6 +175,7 @@ class SheetController
                 'UPDATE order_sheets SET deleted_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL',
                 [Clock::now(), Auth::id(), $id]
             );
+            StockSync::syncSheet($id);
             OperationLog::write('delete', 'order_sheets', (string)$id, '原材料発注一覧を削除しました：' . $sheet['product_name']);
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -353,6 +366,7 @@ class SheetController
                   WHERE pp.product_id = ? AND pp.batch_pieces > 0 AND p.batch_total_qty > 0 AND pp.use_pieces > 0',
                 [$productId]
             );
+            StockSync::syncSheet($id);
             $pdo->commit();
         } catch (\Throwable $e) {
             $pdo->rollBack();
@@ -377,6 +391,7 @@ class SheetController
         $qty = self::num($f['qty'] ?? '');
         if ($qty === null || $qty <= 0) {
             Db::exec("UPDATE purchase_orders SET status = 'canceled', updated_by = ? WHERE id = ?", [Auth::id(), $orderId]);
+            StockSync::syncOrder($orderId);
             OperationLog::write('update', 'purchase_orders', (string)$orderId, '原材料発注一覧で発注を取消にしました');
             return;
         }
@@ -401,6 +416,7 @@ class SheetController
                 'SELECT material_id FROM purchase_order_items WHERE order_id = ? ORDER BY id LIMIT 1', [$orderId])) ?? $o['vendor_name'],
              $status, Clock::today(), Auth::id(), $orderId]
         );
+        StockSync::syncOrder($orderId);
     }
 
     private static function createOrder(int $sheetId, int $partId, int $mid, array $f): void

@@ -11,6 +11,7 @@ $title = '材料の在庫';
   材料名・メーカーでさがす <input type="text" name="q" value="<?= View::e($keyword) ?>" class="w-200">
   <select name="filter">
     <option value="">すべて</option>
+    <option value="short" <?= $filter === 'short' ? 'selected' : '' ?>>不足（マイナス）だけ</option>
     <option value="instock" <?= $filter === 'instock' ? 'selected' : '' ?>>在庫があるものだけ</option>
     <option value="expiring" <?= $filter === 'expiring' ? 'selected' : '' ?>>期限が近いものだけ</option>
   </select>
@@ -31,7 +32,7 @@ $title = '材料の在庫';
     <tr class="<?= View::e($rowClass) ?>">
       <td><a href="<?= View::e(App::url('/stock/show?id=' . $m['id'])) ?>"><?= View::e($m['name']) ?></a></td>
       <td><?= View::e($m['maker_name']) ?></td>
-      <td class="num"><?= View::e(View::num($m['stock_qty'], 1)) ?><?= View::e($m['unit']) ?></td>
+      <td class="num<?= (float)$m['stock_qty'] < 0 ? ' judge-short' : '' ?>"><?= View::e(View::num($m['stock_qty'], 1)) ?><?= View::e($m['unit']) ?></td>
       <td><?= View::e(View::d($m['nearest_expiry'])) ?>
           <?php if ($days !== null): ?>
             <span class="note">（<?= $days >= 0 ? 'あと' . $days . '日' : (-$days) . '日すぎています' ?>）</span>

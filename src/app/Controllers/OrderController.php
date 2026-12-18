@@ -10,6 +10,7 @@ use App\Core\OperationLog;
 use App\Core\Session;
 use App\Core\View;
 use App\Services\Orders;
+use App\Services\StockSync;
 
 class OrderController
 {
@@ -127,6 +128,7 @@ class OrderController
              Auth::id(), $id]
         );
 
+        $deleteIds = [];
         foreach ((array)($_POST['item_qty'] ?? []) as $itemId => $qty) {
             $itemId = (int)$itemId;
             $qty    = (float)$qty;
@@ -141,8 +143,13 @@ class OrderController
                      $itemId, $id]
                 );
             } else {
-                Db::exec('DELETE FROM purchase_order_items WHERE id = ? AND order_id = ?', [$itemId, $id]);
+                Db::exec('UPDATE purchase_order_items SET received_qty = 0 WHERE id = ? AND order_id = ?', [$itemId, $id]);
+                $deleteIds[] = $itemId;
             }
+        }
+        StockSync::syncOrder($id);
+        foreach ($deleteIds as $delId) {
+            Db::exec('DELETE FROM purchase_order_items WHERE id = ? AND order_id = ?', [$delId, $id]);
         }
 
         // 数量を減らした結果で納品の進み具合が変わることがあるので、発注済以降は状態を決め直す
@@ -186,6 +193,7 @@ class OrderController
               WHERE id = ?',
             [$status, $status, Clock::today(), $status, Clock::today(), Auth::id(), $id]
         );
+        StockSync::syncOrder($id);
         OperationLog::write('update', 'purchase_orders', (string)$id, '発注の状態を' . self::STATUS_LABELS[$status] . 'にしました');
         Session::flash('info', '状態を「' . self::STATUS_LABELS[$status] . '」にしました。');
         App::redirect('/orders/show?id=' . $id);
@@ -239,6 +247,7 @@ class OrderController
               WHERE id = ?',
             [$status, $status, Clock::today(), Auth::id(), $id]
         );
+        StockSync::syncOrder($id);
         OperationLog::write('update', 'purchase_orders', (string)$id, '納品数を入力しました（' . self::STATUS_LABELS[$status] . '）');
         Session::flash('info', '納品数を保存しました。状態は「' . self::STATUS_LABELS[$status] . '」です。');
         App::redirect('/orders/show?id=' . $id);

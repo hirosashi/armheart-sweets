@@ -91,7 +91,7 @@ $diffCell = static function (array $r): string {
           <td class="in"><select name="mat[<?= $mid ?>][storage]"><option value=""></option>
             <?php foreach (OrderSheet::STORAGES as $st): ?><option <?= $r['storage'] === $st ? 'selected' : '' ?>><?= View::e($st) ?></option><?php endforeach; ?></select></td>
           <?php else: ?><td class="auto"><?= View::e($r['storage']) ?></td><?php endif; ?>
-          <td class="auto num"><a href="<?= View::e(App::url('/stock/show?id=' . $mid)) ?>" title="在庫を直すときはここから"><?= $n($r['stock_qty'], 1) ?> <?= View::e($r['unit']) ?></a></td>
+          <td class="auto num<?= (float)$r['stock_qty'] < 0 ? ' judge-short' : '' ?>"><a href="<?= View::e(App::url('/stock/show?id=' . $mid)) ?>" title="在庫を直すときはここから"><?= $n($r['stock_qty'], 1) ?> <?= View::e($r['unit']) ?></a></td>
           <?= $diffCell($r) ?>
           <td class="text-center"><input type="checkbox" name="pm[<?= $pid ?>][<?= $mid ?>][remove]" value="1" title="この部位の配合から外す"></td>
         <?php else: ?>
@@ -140,7 +140,7 @@ $diffCell = static function (array $r): string {
       <?php else: ?><td class="auto"><?= View::e($r['purchase_unit']) ?></td><?php endif; ?>
       <?= $dateCells($o, $key, 0) ?>
       <?php if ($k === 0): ?>
-        <td class="auto num"><a href="<?= View::e(App::url('/stock/show?id=' . $mid)) ?>"><?= $n($r['stock_qty'], 1) ?> <?= View::e($r['unit']) ?></a></td>
+        <td class="auto num<?= (float)$r['stock_qty'] < 0 ? ' judge-short' : '' ?>"><a href="<?= View::e(App::url('/stock/show?id=' . $mid)) ?>"><?= $n($r['stock_qty'], 1) ?> <?= View::e($r['unit']) ?></a></td>
         <td class="text-center"><input type="checkbox" name="pack[<?= (int)$r['sp_id'] ?>][remove]" value="1" title="この一覧から外す"></td>
       <?php else: ?><td></td><td></td><?php endif; ?>
     </tr>
