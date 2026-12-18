@@ -410,8 +410,12 @@ class SheetController
             Db::exec('UPDATE purchase_order_items SET qty = ?, received_qty = ? WHERE order_id = ?', [$qty, $qty, $orderId]);
             $status = 'delivered';
         } else {
-            Db::exec('UPDATE purchase_order_items SET qty = ?, received_qty = IF(received_qty >= qty, 0, LEAST(received_qty, ?)) WHERE order_id = ?',
-                     [$qty, $qty, $orderId]);
+            if ($o['status'] === 'delivered') {
+                Db::exec('UPDATE purchase_order_items SET qty = ?, received_qty = 0 WHERE order_id = ?', [$qty, $orderId]);
+            } else {
+                Db::exec('UPDATE purchase_order_items SET qty = ?, received_qty = LEAST(received_qty, ?) WHERE order_id = ?',
+                         [$qty, $qty, $orderId]);
+            }
             $status = Orders::statusFromItems($orderId);
             if ($status === 'ordered' && $orderDate === null && $o['status'] === 'draft') {
                 $status = 'draft';
