@@ -2,12 +2,18 @@
 -- 既存の在庫数（inventory）は遡って変更せず、既存の納品済み発注・既存シートを基準値として記録する。
 
 ALTER TABLE purchase_order_items
-  ADD COLUMN stocked_qty DECIMAL(12,3) NOT NULL DEFAULT 0 COMMENT '在庫へ反映済みの納品量（管理単位）' AFTER received_qty;
+  ADD COLUMN stocked_qty      DECIMAL(12,3) NOT NULL DEFAULT 0 COMMENT '在庫へ反映済みの納品量（管理単位）' AFTER received_qty,
+  ADD COLUMN stocked_unit_qty DECIMAL(12,3) NULL COMMENT '在庫反映時の1荷姿あたり換算量' AFTER stocked_qty;
 
 UPDATE purchase_order_items i
   JOIN purchase_orders o ON o.id = i.order_id
   JOIN materials m ON m.id = i.material_id
-   SET i.stocked_qty = CASE
+   SET i.stocked_unit_qty = CASE
+         WHEN o.deleted_at IS NULL AND o.status <> 'canceled' AND i.received_qty > 0
+         THEN COALESCE(NULLIF(m.purchase_qty, 0), 1)
+         ELSE NULL
+       END,
+       i.stocked_qty = CASE
          WHEN o.deleted_at IS NULL AND o.status <> 'canceled'
          THEN ROUND(i.received_qty * COALESCE(NULLIF(m.purchase_qty, 0), 1), 3)
          ELSE 0

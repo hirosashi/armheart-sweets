@@ -253,15 +253,24 @@ class SheetController
                 Db::exec('DELETE FROM product_parts WHERE id = ? AND product_id = ?', [(int)$ppId, $productId]);
             }
 
-            // 材料（発注先・発注単位・単位・保管配送）
+            // 材料（発注先・発注単位・単位・保管配送。資材欄など未送信の項目は上書きしない）
             foreach ((array)($_POST['mat'] ?? []) as $mid => $f) {
                 $f = (array)$f;
-                $storage = (string)($f['storage'] ?? '');
+                $sets = ['vendor_name = ?', 'purchase_unit = ?', 'updated_by = ?'];
+                $vals = [self::str($f['vendor'] ?? '', 100), self::str($f['unit'] ?? '', 20), Auth::id()];
+                if (array_key_exists('storage', $f)) {
+                    $storage = (string)$f['storage'];
+                    $sets[] = 'storage = ?';
+                    $vals[] = in_array($storage, OrderSheet::STORAGES, true) ? $storage : null;
+                }
+                if (array_key_exists('per', $f)) {
+                    $sets[] = 'purchase_qty = ?';
+                    $vals[] = self::num($f['per']);
+                }
+                $vals[] = (int)$mid;
                 Db::exec(
-                    'UPDATE materials SET vendor_name = ?, storage = ?, purchase_qty = ?, purchase_unit = ?, updated_by = ?
-                      WHERE id = ? AND deleted_at IS NULL',
-                    [self::str($f['vendor'] ?? '', 100), in_array($storage, OrderSheet::STORAGES, true) ? $storage : null,
-                     self::num($f['per'] ?? ''), self::str($f['unit'] ?? '', 20), Auth::id(), (int)$mid]
+                    'UPDATE materials SET ' . implode(', ', $sets) . ' WHERE id = ? AND deleted_at IS NULL',
+                    $vals
                 );
             }
 
