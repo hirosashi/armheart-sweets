@@ -25,7 +25,9 @@ class StockSync
             'SELECT i.id, i.material_id, i.received_qty, i.stocked_qty, i.stocked_unit_qty, m.purchase_qty
                FROM purchase_order_items i
                JOIN materials m ON m.id = i.material_id
-              WHERE i.order_id = ?',
+              WHERE i.order_id = ?
+              ORDER BY i.material_id, i.id
+              FOR UPDATE',
             [$orderId]
         );
         foreach ($items as $item) {
@@ -75,10 +77,11 @@ class StockSync
         $sheet   = OrderSheet::find($sheetId);
         $targets = $sheet !== null ? self::sheetUsageMap($sheet) : [];
         $current = [];
-        foreach (Db::all('SELECT material_id, qty FROM order_sheet_deductions WHERE sheet_id = ?', [$sheetId]) as $r) {
+        foreach (Db::all('SELECT material_id, qty FROM order_sheet_deductions WHERE sheet_id = ? ORDER BY material_id FOR UPDATE', [$sheetId]) as $r) {
             $current[(int)$r['material_id']] = (float)$r['qty'];
         }
         $mids = array_unique(array_merge(array_keys($targets), array_keys($current)));
+        sort($mids);
         $note = $sheet !== null
             ? ('受注（' . $sheet['product_name'] . '・' . (int)$sheet['qty'] . '）')
             : ('受注削除（シート#' . $sheetId . '）');
@@ -149,12 +152,12 @@ class StockSync
         if (abs($delta) < self::EPS) {
             return;
         }
-        $managed = Db::value('SELECT is_stock_managed FROM materials WHERE id = ? AND deleted_at IS NULL', [$materialId]);
+        $managed = Db::value('SELECT is_stock_managed FROM materials WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$materialId]);
         if ((int)$managed !== 1) {
             return;
         }
         $lots = Db::all(
-            'SELECT id, qty FROM inventory WHERE material_id = ? ORDER BY expiry_date IS NULL, expiry_date, id',
+            'SELECT id, qty FROM inventory WHERE material_id = ? ORDER BY expiry_date IS NULL, expiry_date, id FOR UPDATE',
             [$materialId]
         );
         if ($lots === []) {
