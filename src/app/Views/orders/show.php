@@ -19,6 +19,9 @@ $receivedCount = count(array_filter($items, fn($i) => (float)$i['received_qty'] 
   <?php endif; ?></h1>
 <p class="page-lead">
   <a href="<?= View::e(App::url('/orders')) ?>">← 発注の一覧へ</a>
+  <?php if (!empty($order['sheet_id']) && !empty($order['sheet_product_name'])): ?>
+  　／<a href="<?= View::e(App::url('/sheets/show?id=' . (int)$order['sheet_id'])) ?>">原材料発注一覧（<?= View::e($order['sheet_product_name']) ?>）へ</a>
+  <?php endif; ?>
   <?php if (trim((string)$order['vendor_name']) !== ''): ?>
   　<a class="btn" href="<?= View::e(App::url('/orders/print?id=' . $order['id'])) ?>" target="_blank">発注書を印刷する</a>
   <span class="note">印刷画面から「PDFに保存」も選べます。</span>
@@ -48,16 +51,15 @@ $receivedCount = count(array_filter($items, fn($i) => (float)$i['received_qty'] 
         <th>発注日</th><td><input type="date" name="order_date" value="<?= View::e($order['order_date']) ?>" <?= $editable ? '' : 'readonly' ?>></td>
         <th>希望納期</th><td><input type="date" name="desired_date" value="<?= View::e($order['desired_date']) ?>" <?= $editable ? '' : 'readonly' ?>></td>
       </tr>
-      <?php if ($order['period_from'] || $order['period_to']): ?>
+      <?php if (!empty($order['sheet_id']) && !empty($order['sheet_product_name'])): ?>
+      <tr><th>原材料発注一覧</th><td colspan="3">
+        <a href="<?= View::e(App::url('/sheets/show?id=' . (int)$order['sheet_id'])) ?>"><?= View::e($order['sheet_product_name']) ?></a>
+        <?php if ($order['sheet_qty'] !== null): ?>（製造数 <?= View::e(View::num($order['sheet_qty'])) ?>）<?php endif; ?>
+      </td></tr>
+      <?php elseif ($order['period_from'] || $order['period_to']): ?>
       <tr><th>対象の日</th><td colspan="3"><?= View::e(Clock::dayLabel($order['period_from'] ?? $order['period_to'])) ?>
         <?php if ($order['period_to'] && $order['period_to'] !== $order['period_from']): ?> 〜 <?= View::e(Clock::dayLabel($order['period_to'])) ?><?php endif; ?>
-        のぶん
-        <?php if (!empty($order['job_id'])): ?>
-          <a href="<?= View::e(App::url('/require?job=' . (int)$order['job_id'])) ?>">この発注（つくる予定）の必要な材料を見る</a>
-          ／<a href="<?= View::e(App::url('/schedule?from=' . Clock::weekStart($order['period_from'] ?? $order['period_to']))) ?>">スケジュールで見る</a>
-        <?php else: ?>
-          <a href="<?= View::e(App::url('/require?date=' . ($order['period_from'] ?? $order['period_to']))) ?>">必要な材料を見る</a>
-        <?php endif; ?></td></tr>
+        のぶん</td></tr>
       <?php endif; ?>
       <tr><th>備考</th><td colspan="3"><input type="text" name="note" value="<?= View::e($order['note']) ?>" class="w-400" <?= $editable ? '' : 'readonly' ?>></td></tr>
     </tbody>

@@ -9,16 +9,9 @@ use App\Core\Db;
 use App\Core\OperationLog;
 use App\Core\Session;
 use App\Core\View;
-use App\Services\Allocation;
-use App\Services\Consumption;
-use App\Services\Jobs;
-use App\Services\Requirement;
 
 class StockController
 {
-    /** 在庫の見込みを出す日数 */
-    public const PROJECTION_DAYS = 14;
-
     public const REASONS = [
         'stocktake' => '棚卸し',
         'receive'   => '入荷',
@@ -64,19 +57,10 @@ class StockController
             $params
         );
 
-        $date = Clock::normalizeDate($_GET['date'] ?? null) ?? Clock::today();
-        $days = Requirement::normalizeDays($_GET['days'] ?? Requirement::DEFAULT_DAYS);
-        $from = Clock::shiftDays($date, -($days - 1));
-
         View::render('stock/index', [
             'materials' => $materials,
-            'date'      => $date,
-            'days'      => $days,
-            'from'      => $from,
-            'used'      => Consumption::usedByMaterial($from, $date),
             'keyword'   => $keyword,
             'filter'    => $filter,
-            'today'     => Clock::today(),
             'total'     => (int)Db::value('SELECT COUNT(*) FROM materials WHERE deleted_at IS NULL AND is_stock_managed = 1'),
         ]);
     }
@@ -92,7 +76,6 @@ class StockController
             App::redirect('/stock');
         }
 
-        $proj = Allocation::projection($id, Clock::today(), self::PROJECTION_DAYS);
         View::render('stock/show', [
             'material' => $material,
             'lots'     => Db::all('SELECT * FROM inventory WHERE material_id = ? ORDER BY expiry_date IS NULL, expiry_date, id', [$id]),
@@ -105,10 +88,6 @@ class StockController
                   LIMIT 50',
                 [$id]
             ),
-            'today'    => Clock::today(),
-            'consumed' => Consumption::detailByMaterial($id),
-            'proj'     => $proj,
-            'uses'     => Jobs::useLabels($proj['needs']),
         ]);
     }
 

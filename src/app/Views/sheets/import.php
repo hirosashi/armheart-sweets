@@ -5,7 +5,6 @@ use App\Core\View;
 $title = 'Excelから取り込む';
 $n = static fn($v) => $v === null ? '' : View::num($v);
 ?>
-<div class="easy-band">かんたん画面（Excelと同じ並び）　<a href="<?= View::e(App::url('/sheets')) ?>">原材料発注一覧へ戻る</a></div>
 <h1 class="page-title">Excelから取り込む（確認）</h1>
 <p class="page-lead">「<?= View::e($imp['file']) ?>」のシート「<?= View::e($imp['sheet']) ?>」を読みました。まだ何も登録していません。内容を確かめて、下の「取り込む」を押してください。</p>
 

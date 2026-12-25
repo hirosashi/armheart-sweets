@@ -32,7 +32,7 @@ class Router
             View::render('error', [
                 'title'   => 'ページが見つかりません',
                 'message' => 'お探しの画面はありませんでした。メニューから選びなおしてください。',
-            ]);
+            ], false);
             return;
         }
         $handler();
