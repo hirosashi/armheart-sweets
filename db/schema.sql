@@ -398,6 +398,8 @@ CREATE TABLE purchase_order_items (
   unit_price    DECIMAL(12,2) NOT NULL DEFAULT 0,
   amount        DECIMAL(12,2) NOT NULL DEFAULT 0,
   received_qty  DECIMAL(12,3) NOT NULL DEFAULT 0 COMMENT '納品済数',
+  stocked_qty      DECIMAL(12,3) NOT NULL DEFAULT 0 COMMENT '在庫へ反映済みの納品量（管理単位）',
+  stocked_unit_qty DECIMAL(12,3) NULL COMMENT '在庫反映時の1荷姿あたり換算量（荷姿未設定時はNULL）',
   note          VARCHAR(255) NULL,
   sort_no       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -435,6 +437,17 @@ CREATE TABLE order_sheet_packs (
   CONSTRAINT fk_osp_sheet    FOREIGN KEY (sheet_id)    REFERENCES order_sheets(id) ON DELETE CASCADE,
   CONSTRAINT fk_osp_material FOREIGN KEY (material_id) REFERENCES materials(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='原材料発注一覧の資材関連';
+
+CREATE TABLE order_sheet_deductions (
+  sheet_id    INT UNSIGNED  NOT NULL,
+  material_id INT UNSIGNED  NOT NULL,
+  qty         DECIMAL(12,3) NOT NULL DEFAULT 0 COMMENT '在庫から引き落とし済みの量（管理単位）',
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (sheet_id, material_id),
+  KEY idx_osd_material (material_id),
+  CONSTRAINT fk_osd_sheet    FOREIGN KEY (sheet_id)    REFERENCES order_sheets(id) ON DELETE CASCADE,
+  CONSTRAINT fk_osd_material FOREIGN KEY (material_id) REFERENCES materials(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='原材料発注一覧の受注に伴う在庫引き落とし記録';
 
 -- ============================================================
 -- 7. 製造による材料使用（できあがり時に在庫から自動で引いた記録）

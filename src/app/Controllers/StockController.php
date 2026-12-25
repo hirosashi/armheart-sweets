@@ -39,6 +39,8 @@ class StockController
         }
         if ($filter === 'instock') {
             $where[] = '(SELECT IFNULL(SUM(qty),0) FROM inventory i WHERE i.material_id = m.id) > 0';
+        } elseif ($filter === 'short') {
+            $where[] = '(SELECT IFNULL(SUM(qty),0) FROM inventory i WHERE i.material_id = m.id) < 0';
         } elseif ($filter === 'expiring') {
             $where[]  = '(SELECT MIN(i.expiry_date) FROM inventory i WHERE i.material_id = m.id AND i.qty > 0) <= ?';
             $params[] = Clock::daysLater(5);
@@ -52,7 +54,8 @@ class StockController
                     m.expiry_alert_days
                FROM materials m
               WHERE {$whereSql}
-              ORDER BY (SELECT IFNULL(SUM(i.qty),0) FROM inventory i WHERE i.material_id = m.id) > 0 DESC, m.name
+              ORDER BY (SELECT IFNULL(SUM(i.qty),0) FROM inventory i WHERE i.material_id = m.id) < 0 DESC,
+                       (SELECT IFNULL(SUM(i.qty),0) FROM inventory i WHERE i.material_id = m.id) > 0 DESC, m.name
               LIMIT 300",
             $params
         );
