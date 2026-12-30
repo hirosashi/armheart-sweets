@@ -265,5 +265,23 @@ document.addEventListener('click', function (e) {
         document.querySelectorAll('details.order-group').forEach(function (d) { d.open = false; });
       });
     }
+
+    // 原材料発注一覧：未登録の商品名で新規作成するときのみ確認ダイアログ
+    document.querySelectorAll('.js-sheet-create-form').forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        var input = form.querySelector('input[name="product_name"]');
+        var list = document.getElementById('sheet-product-list');
+        if (!input || !list) { return; }
+        var name = input.value.trim();
+        if (!name) { return; }
+        var exists = false;
+        list.querySelectorAll('option').forEach(function (opt) {
+          if ((opt.value || '').trim() === name) { exists = true; }
+        });
+        if (!exists && !window.confirm('「' + name + '」は未登録の商品です。新しい商品として登録して原材料発注一覧を作りますか？')) {
+          e.preventDefault();
+        }
+      });
+    });
   });
 })();

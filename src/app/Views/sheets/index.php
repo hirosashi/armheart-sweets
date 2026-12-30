@@ -28,15 +28,16 @@ $title = '原材料発注一覧';
 
 <?php if ($canEdit): ?>
 <h2 class="sec-title">新しく作る</h2>
-<form method="post" action="<?= View::e(App::url('/sheets/create')) ?>" class="inline-form">
+<form method="post" action="<?= View::e(App::url('/sheets/create')) ?>" class="inline-form js-sheet-create-form">
   <?= Csrf::field() ?>
-  商品
-  <select name="product_id" class="select-search w-300" required>
-    <option value="">-- 商品を選ぶ --</option>
+  商品名
+  <input type="text" name="product_name" list="sheet-product-list" class="w-300" maxlength="100"
+         placeholder="既存から選ぶか、新しい商品名を入力" autocomplete="off" required>
+  <datalist id="sheet-product-list">
     <?php foreach ($products as $p): ?>
-      <option value="<?= (int)$p['id'] ?>"><?= View::e($p['name']) ?></option>
+      <option value="<?= View::e($p['name']) ?>"></option>
     <?php endforeach; ?>
-  </select>
+  </datalist>
   製造数 <input type="number" name="qty" min="0" step="1" class="w-100" required>
   <button class="btn">作る</button>
 </form>
@@ -47,5 +48,5 @@ $title = '原材料発注一覧';
   <button class="btn">読み込む</button>
 </form>
 <p class="note">「原材料発注一覧」と同じ形のExcel（部位名・発注先・原材料名…の表、資材関連、製造数とB数）を読み込みます。登録する前に、内容を確かめる画面が出ます。</p>
-<p class="note">商品がまだ無いときは「マスタ・設定」→「商品の一覧」で商品名だけ登録してください。部位と原材料は、作ったあとの画面で追加できます。</p>
+<p class="note">新しい商品名をそのまま入力すると商品マスタにも自動登録されます。部位と原材料は、作ったあとの画面で追加できます。</p>
 <?php endif; ?>
