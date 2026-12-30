@@ -382,11 +382,36 @@ a.tree-row:hover{background:var(--blue)}
 .easy-band a{font-weight:normal; margin-left:12px}
 .sheet-top{display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 12px}
 .sheet-top .page-title{margin:0 12px 0 0}
-.sheet-wrap{overflow-x:auto}
-.table.sheet{font-size:13px}
-.table.sheet th,.table.sheet td{padding:4px 6px; white-space:nowrap}
+.sheet-wrap{
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+.sheet-wrap::-webkit-scrollbar{display:none}
+.sheet-wrap.is-scrollable{cursor:grab}
+.sheet-wrap.is-dragging{cursor:grabbing; user-select:none}
+.sheet-wrap.is-dragging *{user-select:none}
+.table.sheet{font-size:12.5px}
+.sheet-wrap > .table.sheet{width:auto; min-width:100%}
+.table.sheet th,.table.sheet td{padding:3px 4px; white-space:nowrap}
+.table.sheet th{font-size:12px}
 .table.sheet td.in,.sheet-top input.in{background:#FFF7CC}
-.table.sheet td.in input,.table.sheet td.in select{background:#FFFDF0; border:1px solid #E0C860; padding:3px 4px}
+.table.sheet td.in input,.table.sheet td.in select{background:#FFFDF0; border:1px solid #E0C860; padding:2px 3px; font-size:12.5px}
+.table.sheet input[type=number].w-80{width:72px}
+.table.sheet input.w-100{width:82px}
+.table.sheet input.w-50{width:44px}
+.table.sheet input.w-200{width:150px}
+.table.sheet input[type=date]{width:108px; font-size:12px; padding:2px 2px}
+.table.sheet select{font-size:12px; padding:2px 2px}
+.table.sheet th.col-part,.table.sheet td.part-name{
+  width:130px; min-width:110px; max-width:150px;
+  white-space:normal; word-break:break-word; line-height:1.3;
+}
+.table.sheet td.col-mat{
+  max-width:210px; white-space:normal; word-break:break-word; line-height:1.35;
+}
+.table.sheet .js-split{padding:1px 5px; font-size:11px; margin-left:3px; white-space:nowrap}
 .table.sheet td.auto{background:#F2F2F2; color:#333}
 .table.sheet td.done{background:var(--green-bg)}
 .table.sheet tr.row-main td{border-top:2px solid #C9D3E3}
