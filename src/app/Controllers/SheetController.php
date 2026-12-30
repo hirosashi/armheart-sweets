@@ -49,6 +49,8 @@ class SheetController
         $curMon   = $mondayOf($today);
         $startMon = $curMon->modify('-4 weeks');
         $endMon   = $curMon->modify('+12 weeks');
+        $minStart = $curMon->modify('-52 weeks');
+        $maxEnd   = $curMon->modify('+52 weeks');
 
         foreach ($sheets as $s) {
             $od = (string)($s['order_date'] ?? '');
@@ -56,7 +58,7 @@ class SheetController
                 continue;
             }
             $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $od, $tz);
-            if ($d === false) {
+            if ($d === false || $d->format('Y-m-d') !== $od) {
                 continue;
             }
             $m = $mondayOf($d);
@@ -67,12 +69,17 @@ class SheetController
                 $endMon = $m->modify('+2 weeks');
             }
         }
+        if ($startMon < $minStart) {
+            $startMon = $minStart;
+        }
+        if ($endMon > $maxEnd) {
+            $endMon = $maxEnd;
+        }
 
         $weeks  = [];
         $months = [];
         $cur    = $startMon;
-        $limit  = 0;
-        while ($cur <= $endMon && $limit < 104) {
+        while ($cur <= $endMon) {
             $end = $cur->modify('+6 days');
             $ym  = $cur->format('Y年n月');
             $weeks[] = [
@@ -88,7 +95,6 @@ class SheetController
                 $months[] = ['label' => $ym, 'span' => 1];
             }
             $cur = $cur->modify('+7 days');
-            $limit++;
         }
 
         return [$weeks, $months];
