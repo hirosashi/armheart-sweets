@@ -13,7 +13,7 @@ $raw = static fn($v, int $d = 3): string => ($v === null || $v === '') ? ''
 /** 発注の入力欄（今ある発注は order[id]、新しい行は new_order[部位-材料][連番]） */
 $orderCells = static function (?array $o, string $key, int $idx) use ($raw): string {
     $name = $o ? 'order[' . (int)$o['order_id'] . ']' : 'new_order[' . $key . '][' . $idx . ']';
-    $h  = '<td class="in num"><input type="number" step="any" min="0" name="' . View::e($name) . '[qty]" value="' . ($o ? $raw($o['qty']) : '') . '" class="w-80"></td>';
+    $h  = '<td class="in num"><input type="number" step="any" min="0" name="' . View::e($name) . '[qty]" value="' . ($o ? $raw($o['qty']) : '') . '" class="w-qty"></td>';
     return $h;
 };
 $dateCells = static function (?array $o, string $key, int $idx): string {

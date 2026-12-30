@@ -175,7 +175,7 @@ document.addEventListener('click', function (e) {
     tr.setAttribute('data-key', key);
     var html = '';
     for (var i = 0; i < lead; i++) { html += i === lead - 1 && lead > 1 ? '<td class="small">（分けて発注）</td>' : '<td></td>'; }
-    html += '<td class="in num"><input type="number" step="any" min="0" name="' + base + '[qty]" class="w-80"></td>';
+    html += '<td class="in num"><input type="number" step="any" min="0" name="' + base + '[qty]" class="w-qty"></td>';
     html += '<td class="auto"></td>';
     html += '<td class="in"><input type="date" name="' + base + '[order_date]"></td>';
     html += '<td class="in"><input type="date" name="' + base + '[desired_date]"></td>';
