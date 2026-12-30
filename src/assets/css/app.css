@@ -428,3 +428,28 @@ fieldset.plain{border:0; padding:0; margin:0; min-width:0}
 .legend .lg.in{background:#FFF7CC}
 .legend .lg.auto{background:#F2F2F2}
 .legend .lg.done{background:var(--green-bg)}
+
+/* 発注の管理：商品ごとのアコーディオン */
+.order-toolbar{align-items:center}
+.order-toolbar-right{margin-left:auto; display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap}
+.order-group{
+  background:#fff; border:1px solid var(--line); border-radius:8px;
+  margin:0 0 12px; overflow:hidden;
+}
+.order-group-head{
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px;
+  padding:10px 14px; background:var(--blue); cursor:pointer; list-style:none;
+}
+.order-group-head::-webkit-details-marker{display:none}
+.order-group-head::before{
+  content:'▶'; font-size:11px; color:var(--navy); transition:transform .15s;
+}
+.order-group[open] > .order-group-head::before{content:'▼'}
+.order-group-title{font-weight:bold; font-size:15px; color:var(--navy)}
+.order-group-meta{display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap}
+.order-group-actions{margin-left:auto; display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap}
+.order-group-body{padding:0; overflow-x:auto}
+.order-group-body .table{border:0}
+.order-group-body .table th:first-child,.order-group-body .table td:first-child{border-left:0}
+.order-group-body .table th:last-child,.order-group-body .table td:last-child{border-right:0}
+.order-group-body .table tbody tr:last-child td{border-bottom:0}

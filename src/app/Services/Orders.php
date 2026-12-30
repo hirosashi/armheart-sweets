@@ -79,4 +79,36 @@ class Orders
         }
         return $out;
     }
+
+    /** 一覧用：発注IDごとの品名一覧・メーカー名一覧（materials.maker_name） */
+    public static function itemSummaries(array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+        $ph  = implode(',', array_fill(0, count($orderIds), '?'));
+        $out = [];
+        foreach (Db::all(
+            "SELECT i.order_id, COALESCE(NULLIF(i.item_name, ''), m.name) AS display_name, m.maker_name
+               FROM purchase_order_items i
+               JOIN materials m ON m.id = i.material_id
+              WHERE i.order_id IN ($ph)
+              ORDER BY i.order_id, i.sort_no, i.id",
+            array_map('intval', $orderIds)
+        ) as $r) {
+            $oid = (int)$r['order_id'];
+            if (!isset($out[$oid])) {
+                $out[$oid] = ['names' => [], 'makers' => []];
+            }
+            $name = trim((string)($r['display_name'] ?? ''));
+            if ($name !== '' && !in_array($name, $out[$oid]['names'], true)) {
+                $out[$oid]['names'][] = $name;
+            }
+            $maker = trim((string)($r['maker_name'] ?? ''));
+            if ($maker !== '' && !in_array($maker, $out[$oid]['makers'], true)) {
+                $out[$oid]['makers'][] = $maker;
+            }
+        }
+        return $out;
+    }
 }

@@ -242,10 +242,28 @@ document.addEventListener('click', function (e) {
 
   document.addEventListener('DOMContentLoaded', function () {
     var wraps = document.querySelectorAll('.sheet-wrap');
-    if (!wraps.length) { return; }
-    wraps.forEach(bindDragScroll);
-    window.addEventListener('resize', function () {
-      wraps.forEach(updateHints);
+    if (wraps.length) {
+      wraps.forEach(bindDragScroll);
+      window.addEventListener('resize', function () {
+        wraps.forEach(updateHints);
+      });
+    }
+
+    // 発注の管理：アコーディオン一括開閉＆見出し内ボタンの誤開閉防止
+    document.querySelectorAll('.order-group-actions').forEach(function (el) {
+      el.addEventListener('click', function (e) { e.stopPropagation(); });
     });
+    var openAll = document.querySelector('.js-acc-open');
+    var closeAll = document.querySelector('.js-acc-close');
+    if (openAll) {
+      openAll.addEventListener('click', function () {
+        document.querySelectorAll('details.order-group').forEach(function (d) { d.open = true; });
+      });
+    }
+    if (closeAll) {
+      closeAll.addEventListener('click', function () {
+        document.querySelectorAll('details.order-group').forEach(function (d) { d.open = false; });
+      });
+    }
   });
 })();
