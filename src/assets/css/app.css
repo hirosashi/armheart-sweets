@@ -398,7 +398,11 @@ a.tree-row:hover{background:var(--blue)}
 .table.sheet th{font-size:12px}
 .table.sheet td.in,.sheet-top input.in{background:#FFF7CC}
 .table.sheet td.in input,.table.sheet td.in select{background:#FFFDF0; border:1px solid #E0C860; padding:2px 3px; font-size:12.5px}
-.table.sheet input[type=number].w-80{width:72px}
+.table.sheet input[type=number]{-moz-appearance:textfield}
+.table.sheet input[type=number]::-webkit-inner-spin-button,
+.table.sheet input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none; margin:0}
+.table.sheet input[type=number].w-80{width:58px}
+.table.sheet input[type=number].w-qty{width:44px}
 .table.sheet input.w-100{width:82px}
 .table.sheet input.w-50{width:44px}
 .table.sheet input.w-200{width:150px}
