@@ -40,11 +40,13 @@ $router->get('/sheets/import',  [SheetController::class, 'importForm']);
 $router->post('/sheets/import', [SheetController::class, 'import']);
 
 // 発注の管理
-$router->get('/orders',         [OrderController::class, 'index']);
-$router->get('/orders/show',    [OrderController::class, 'show']);
-$router->get('/orders/print',   [OrderController::class, 'print']);
-$router->post('/orders/save',   [OrderController::class, 'save']);
-$router->post('/orders/status', [OrderController::class, 'updateStatus']);
+$router->get('/orders',          [OrderController::class, 'index']);
+$router->get('/orders/archived', [OrderController::class, 'archived']);
+$router->post('/orders/archive', [OrderController::class, 'archive']);
+$router->get('/orders/show',     [OrderController::class, 'show']);
+$router->get('/orders/print',    [OrderController::class, 'print']);
+$router->post('/orders/save',    [OrderController::class, 'save']);
+$router->post('/orders/status',  [OrderController::class, 'updateStatus']);
 $router->post('/orders/receive', [OrderController::class, 'receive']);
 
 // 材料の在庫・棚卸し

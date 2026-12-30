@@ -36,7 +36,15 @@ $receivedCount = count(array_filter($items, fn($i) => (float)$i['received_qty'] 
 
   <table class="table table-narrow">
     <tbody>
-      <tr><th>メーカー</th><td colspan="3"><?= View::e($order['supplier_name']) ?></td></tr>
+      <?php
+        $makerNames = array_values(array_unique(array_filter(array_map(
+            static fn($i) => trim((string)($i['maker_name'] ?? '')),
+            $items
+        ), static fn($v) => $v !== '')));
+        $makerDisplay = $makerNames !== [] ? implode('、', $makerNames) : (string)($order['supplier_name'] ?? '');
+      ?>
+      <tr><th>メーカー</th><td colspan="3"><?= View::e($makerDisplay) ?>
+        <?php if ($editable): ?><span class="note">（下の「発注する品」のメーカー欄から入力・変更できます）</span><?php endif; ?></td></tr>
       <tr>
         <th>発注先</th>
         <td><input type="text" name="vendor_name" value="<?= View::e($order['vendor_name']) ?>" class="w-300" maxlength="100"
@@ -66,13 +74,17 @@ $receivedCount = count(array_filter($items, fn($i) => (float)$i['received_qty'] 
   </table>
 
   <h2 class="sec-title">発注する品</h2>
+  <datalist id="maker-list">
+    <?php foreach ($makers ?? [] as $mk): ?><option value="<?= View::e($mk['maker_name']) ?>"><?php endforeach; ?>
+  </datalist>
   <table class="table">
-    <thead><tr><th>品名</th><th>材料</th><th class="num">数量</th><th>単位</th><th class="num">納品された数</th><th>備考</th></tr></thead>
+    <thead><tr><th>品名</th><th>材料</th><th>メーカー</th><th class="num">数量</th><th>単位</th><th class="num">納品された数</th><th>備考</th></tr></thead>
     <tbody>
     <?php foreach ($items as $i): ?>
       <tr>
         <td><input type="text" name="item_name[<?= (int)$i['id'] ?>]" value="<?= View::e($i['item_name'] ?? $i['material_name']) ?>" class="w-300" <?= $editable ? '' : 'readonly' ?>></td>
         <td><?= View::e($i['material_name']) ?></td>
+        <td><input type="text" name="item_maker[<?= (int)$i['id'] ?>]" value="<?= View::e($i['maker_name'] ?? '') ?>" class="w-200" maxlength="100" list="maker-list" placeholder="メーカー名" <?= $editable ? '' : 'readonly' ?>></td>
         <td class="num"><input type="number" step="0.001" name="item_qty[<?= (int)$i['id'] ?>]" value="<?= View::e($i['qty']) ?>" class="w-100" <?= $editable ? '' : 'readonly' ?>></td>
         <td><?= View::e($i['unit']) ?></td>
         <td class="num <?= (float)$i['received_qty'] >= (float)$i['qty'] ? 'judge-ok' : ((float)$i['received_qty'] > 0 ? 'judge-tight' : '') ?>">
@@ -81,7 +93,7 @@ $receivedCount = count(array_filter($items, fn($i) => (float)$i['received_qty'] 
       </tr>
     <?php endforeach; ?>
     <?php if ($items === []): ?>
-      <tr><td colspan="6" class="text-center">品目がありません。</td></tr>
+      <tr><td colspan="7" class="text-center">品目がありません。</td></tr>
     <?php endif; ?>
     </tbody>
   </table>

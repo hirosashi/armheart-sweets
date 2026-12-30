@@ -25,14 +25,68 @@ class OrderController
     /** ボタンで直接変えられる状態（一部納品は品目の納品数から自動で決まる） */
     public const MANUAL_STATUSES = ['draft', 'ordered', 'delivered', 'canceled'];
 
-    /** 発注の一覧 */
+    /** 発注の一覧（未アーカイブの商品ごとブロック表示） */
     public static function index(): void
+    {
+        self::renderList(false);
+    }
+
+    /** アーカイブ済み商品の発注一覧 */
+    public static function archived(): void
+    {
+        self::renderList(true);
+    }
+
+    /** 商品（原材料発注一覧）のアーカイブ／解除 */
+    public static function archive(): void
+    {
+        Auth::requireLogin();
+        Csrf::verify();
+        if (!Auth::can('order')) {
+            Session::flash('warn', 'この操作をする権限がありません。');
+            App::redirect('/orders');
+        }
+
+        $sheetId   = (int)($_POST['sheet_id'] ?? 0);
+        $unarchive = (string)($_POST['action'] ?? '') === 'unarchive';
+        $sheet     = Db::one(
+            'SELECT sh.id, pr.name AS product_name
+               FROM order_sheets sh
+               JOIN products pr ON pr.id = sh.product_id
+              WHERE sh.id = ? AND sh.deleted_at IS NULL',
+            [$sheetId]
+        );
+        if ($sheet === null) {
+            App::redirect($unarchive ? '/orders/archived' : '/orders');
+        }
+
+        Db::exec(
+            'UPDATE order_sheets SET archived_at = ?, updated_by = ? WHERE id = ?',
+            [$unarchive ? null : Clock::now(), Auth::id(), $sheetId]
+        );
+        OperationLog::write(
+            'update',
+            'order_sheets',
+            (string)$sheetId,
+            ($unarchive ? 'アーカイブを解除しました：' : '発注の管理からアーカイブしました：') . $sheet['product_name']
+        );
+        Session::flash(
+            'info',
+            '「' . $sheet['product_name'] . '」を' . ($unarchive ? '発注の管理へ戻しました。' : 'アーカイブしました。')
+        );
+        App::redirect($unarchive ? '/orders/archived' : '/orders');
+    }
+
+    private static function renderList(bool $archived): void
     {
         Auth::requireLogin();
 
         $status = (string)($_GET['status'] ?? '');
         $params = [];
         $where  = 'o.deleted_at IS NULL';
+        $where .= $archived
+            ? ' AND sh.id IS NOT NULL AND sh.archived_at IS NOT NULL'
+            : ' AND (sh.id IS NULL OR sh.archived_at IS NULL)';
         if (isset(self::STATUS_LABELS[$status])) {
             $where .= ' AND o.status = ?';
             $params[] = $status;
@@ -40,7 +94,7 @@ class OrderController
 
         $orders = Db::all(
             "SELECT o.*, s.name AS supplier_name, c.name AS company_name,
-                    pr.name AS sheet_product_name, sh.qty AS sheet_qty,
+                    pr.name AS sheet_product_name, sh.qty AS sheet_qty, sh.archived_at AS sheet_archived_at,
                     (SELECT COUNT(*) FROM purchase_order_items i WHERE i.order_id = o.id) AS item_count
                FROM purchase_orders o
                LEFT JOIN suppliers s ON s.id = o.supplier_id
@@ -48,14 +102,60 @@ class OrderController
           LEFT JOIN order_sheets sh ON sh.id = o.sheet_id AND sh.deleted_at IS NULL
           LEFT JOIN products pr ON pr.id = sh.product_id
               WHERE {$where}
-              ORDER BY o.order_date DESC, o.id DESC",
+              ORDER BY COALESCE(sh.id, 0) DESC, o.order_date DESC, o.id DESC",
             $params
         );
 
+        $orderIds  = array_column($orders, 'id');
+        $summaries = Orders::itemSummaries($orderIds);
+
+        // 商品（シート）ごとにブロック化
+        $groups = [];
+        foreach ($orders as $o) {
+            $sid = !empty($o['sheet_id']) && !empty($o['sheet_product_name']) ? (int)$o['sheet_id'] : 0;
+            $key = $sid > 0 ? 's-' . $sid : 'other';
+            if (!isset($groups[$key])) {
+                $groups[$key] = [
+                    'sheet_id'        => $sid,
+                    'product_name'    => $sid > 0 ? (string)$o['sheet_product_name'] : 'その他（一覧に紐づかない発注）',
+                    'sheet_qty'       => $o['sheet_qty'],
+                    'archived_at'     => $o['sheet_archived_at'],
+                    'orders'          => [],
+                    'active_count'    => 0,
+                    'delivered_count' => 0,
+                ];
+            }
+            $oid = (int)$o['id'];
+            $sum = $summaries[$oid] ?? ['names' => [], 'makers' => []];
+            $o['item_label']  = implode('、', $sum['names']);
+            $o['maker_label'] = $sum['makers'] !== [] ? implode('、', $sum['makers']) : (string)($o['supplier_name'] ?? '');
+            $groups[$key]['orders'][] = $o;
+            if ($o['status'] !== 'canceled') {
+                $groups[$key]['active_count']++;
+                if ($o['status'] === 'delivered') {
+                    $groups[$key]['delivered_count']++;
+                }
+            }
+        }
+        foreach ($groups as &$g) {
+            $g['all_delivered'] = $g['active_count'] > 0 && $g['delivered_count'] === $g['active_count'];
+        }
+        unset($g);
+
+        $archivedCount = (int)Db::value(
+            'SELECT COUNT(DISTINCT sh.id)
+               FROM order_sheets sh
+               JOIN purchase_orders o ON o.sheet_id = sh.id AND o.deleted_at IS NULL
+              WHERE sh.deleted_at IS NULL AND sh.archived_at IS NOT NULL'
+        );
+
         View::render('orders/index', [
-            'orders'   => $orders,
-            'status'   => $status,
-            'progress' => Orders::itemProgress(array_column($orders, 'id')),
+            'groups'        => array_values($groups),
+            'status'        => $status,
+            'progress'      => Orders::itemProgress($orderIds),
+            'isArchived'    => $archived,
+            'archivedCount' => $archivedCount,
+            'canEdit'       => Auth::can('order'),
         ]);
     }
 
@@ -76,6 +176,10 @@ class OrderController
             'vendors' => Db::all(
                 "SELECT DISTINCT vendor_name FROM purchase_orders
                   WHERE vendor_name IS NOT NULL AND deleted_at IS NULL ORDER BY vendor_name"
+            ),
+            'makers'  => Db::all(
+                "SELECT DISTINCT maker_name FROM materials
+                  WHERE maker_name IS NOT NULL AND maker_name <> '' AND deleted_at IS NULL ORDER BY maker_name"
             ),
         ]);
     }
@@ -130,6 +234,7 @@ class OrderController
             );
 
             $deleteIds = [];
+            $itemMakers = (array)($_POST['item_maker'] ?? []);
             foreach ((array)($_POST['item_qty'] ?? []) as $itemId => $qty) {
                 $itemId = (int)$itemId;
                 $qty    = (float)$qty;
@@ -143,6 +248,16 @@ class OrderController
                          trim((string)($_POST['item_note'][$itemId] ?? '')) ?: null,
                          $itemId, $id]
                     );
+                    if (array_key_exists($itemId, $itemMakers)) {
+                        $mid = Db::value('SELECT material_id FROM purchase_order_items WHERE id = ? AND order_id = ?', [$itemId, $id]);
+                        if ($mid) {
+                            $maker = mb_substr(trim((string)$itemMakers[$itemId]), 0, 100) ?: null;
+                            Db::exec(
+                                'UPDATE materials SET maker_name = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL',
+                                [$maker, Auth::id(), (int)$mid]
+                            );
+                        }
+                    }
                 } else {
                     Db::exec('UPDATE purchase_order_items SET received_qty = 0 WHERE id = ? AND order_id = ?', [$itemId, $id]);
                     $deleteIds[] = $itemId;
@@ -294,7 +409,7 @@ class OrderController
     private static function items(int $orderId): array
     {
         return Db::all(
-            'SELECT i.*, m.name AS material_name, m.unit AS material_unit
+            'SELECT i.*, m.name AS material_name, m.unit AS material_unit, m.maker_name
                FROM purchase_order_items i
                JOIN materials m ON m.id = i.material_id
               WHERE i.order_id = ?
