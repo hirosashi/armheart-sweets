@@ -414,6 +414,7 @@ CREATE TABLE order_sheets (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   product_id  INT UNSIGNED NOT NULL,
   qty         INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '製造数',
+  order_date  DATE NULL COMMENT '受注日',
   note        VARCHAR(255) NULL,
   archived_at DATETIME NULL COMMENT '発注の管理からアーカイブした日時',
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -423,6 +424,7 @@ CREATE TABLE order_sheets (
   deleted_at  DATETIME NULL,
   PRIMARY KEY (id),
   KEY idx_os_product (product_id),
+  KEY idx_os_order_date (order_date),
   KEY idx_os_archived (archived_at),
   CONSTRAINT fk_os_product FOREIGN KEY (product_id) REFERENCES products(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='原材料発注一覧（商品＋製造数ごと）';

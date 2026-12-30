@@ -6,9 +6,9 @@ use App\Core\View;
 
 // 主に使う画面
 $menuWork = [
-    ['label' => '原材料発注一覧', 'path' => '/sheets', 'also' => ['/', '/menu']],
-    ['label' => '発注の管理',     'path' => '/orders'],
-    ['label' => '材料の在庫',     'path' => '/stock'],
+    ['label' => '受注一覧',   'path' => '/sheets', 'also' => ['/', '/menu']],
+    ['label' => '発注の管理', 'path' => '/orders'],
+    ['label' => '材料の在庫', 'path' => '/stock'],
 ];
 
 // 必要なときだけ使うマスタ・設定

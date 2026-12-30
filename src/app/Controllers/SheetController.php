@@ -8,6 +8,7 @@ use App\Core\Csrf;
 use App\Core\Db;
 use App\Core\OperationLog;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Core\View;
 use App\Core\Xlsx;
 use App\Services\OrderSheet;
@@ -23,11 +24,145 @@ class SheetController
     public static function index(): void
     {
         Auth::requireLogin();
+        $sheets = OrderSheet::all();
+        [$weeks, $months] = self::buildWeeks($sheets);
         View::render('sheets/index', [
-            'sheets'   => OrderSheet::all(),
+            'sheets'   => $sheets,
             'products' => Db::all('SELECT id, name FROM products WHERE deleted_at IS NULL ORDER BY name'),
+            'weeks'    => $weeks,
+            'months'   => $months,
+            'today'    => Clock::today(),
             'canEdit'  => Auth::can('order'),
         ]);
+    }
+
+    /** 週単位カレンダーの週・月ヘッダ配列を生成（月曜始まり、Clock::today()基準） */
+    private static function buildWeeks(array $sheets): array
+    {
+        $tz    = new \DateTimeZone('Asia/Tokyo');
+        $today = new \DateTimeImmutable(Clock::today(), $tz);
+        $mondayOf = static function (\DateTimeImmutable $d): \DateTimeImmutable {
+            $dow = (int)$d->format('N') - 1;
+            return $dow > 0 ? $d->modify('-' . $dow . ' days') : $d;
+        };
+
+        $curMon   = $mondayOf($today);
+        $startMon = $curMon->modify('-4 weeks');
+        $endMon   = $curMon->modify('+12 weeks');
+        $minStart = $curMon->modify('-52 weeks');
+        $maxEnd   = $curMon->modify('+52 weeks');
+
+        foreach ($sheets as $s) {
+            $od = (string)($s['order_date'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $od)) {
+                continue;
+            }
+            $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $od, $tz);
+            if ($d === false || $d->format('Y-m-d') !== $od) {
+                continue;
+            }
+            $m = $mondayOf($d);
+            if ($m < $startMon) {
+                $startMon = $m->modify('-1 week');
+            }
+            if ($m > $endMon) {
+                $endMon = $m->modify('+2 weeks');
+            }
+        }
+        if ($startMon < $minStart) {
+            $startMon = $minStart;
+        }
+        if ($endMon > $maxEnd) {
+            $endMon = $maxEnd;
+        }
+
+        $weeks  = [];
+        $months = [];
+        $cur    = $startMon;
+        while ($cur <= $endMon) {
+            $end = $cur->modify('+6 days');
+            $ym  = $cur->format('Y年n月');
+            $weeks[] = [
+                'start'      => $cur->format('Y-m-d'),
+                'end'        => $end->format('Y-m-d'),
+                'label'      => $cur->format('n/j'),
+                'is_current' => $cur->format('Y-m-d') === $curMon->format('Y-m-d'),
+            ];
+            $lastIdx = count($months) - 1;
+            if ($lastIdx >= 0 && $months[$lastIdx]['label'] === $ym) {
+                $months[$lastIdx]['span']++;
+            } else {
+                $months[] = ['label' => $ym, 'span' => 1];
+            }
+            $cur = $cur->modify('+7 days');
+        }
+
+        return [$weeks, $months];
+    }
+
+    /** 受注一覧から受注日を即時更新 */
+    public static function updateOrderDate(): void
+    {
+        Auth::requireLogin();
+        Csrf::verify();
+        $isAjax = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+            || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+
+        if (!Auth::can('order')) {
+            if ($isAjax) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['ok' => false, 'error' => '権限がありません。'], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            Session::flash('warn', 'この操作をする権限がありません。');
+            App::redirect('/sheets');
+        }
+
+        $id  = (int)($_POST['id'] ?? 0);
+        $raw = trim((string)($_POST['order_date'] ?? ''));
+        $v   = (new Validator())->date($raw, '受注日');
+        if ($v->fails()) {
+            $msg = implode(' ', $v->errors());
+            if ($isAjax) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['ok' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            Session::flash('warn', $msg);
+            App::redirect('/sheets');
+        }
+        $orderDate = $raw !== '' ? $raw : null;
+
+        $sheet = OrderSheet::find($id);
+        if ($sheet === null) {
+            if ($isAjax) {
+                http_response_code(404);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['ok' => false, 'error' => '対象の受注が見つかりません。'], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            App::redirect('/sheets');
+        }
+
+        Db::exec(
+            'UPDATE order_sheets SET order_date = ?, updated_by = ? WHERE id = ?',
+            [$orderDate, Auth::id(), $id]
+        );
+        OperationLog::write(
+            'update',
+            'order_sheets',
+            (string)$id,
+            '受注日を更新しました：' . ($orderDate ?? '未設定')
+        );
+
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['ok' => true, 'order_date' => $orderDate], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        App::redirect('/sheets');
     }
 
     public static function create(): void
@@ -36,6 +171,14 @@ class SheetController
         $productId   = (int)($_POST['product_id'] ?? 0);
         $productName = mb_substr(trim((string)($_POST['product_name'] ?? '')), 0, 100);
         $qty         = max(0, (int)($_POST['qty'] ?? 0));
+        $rawDate     = trim((string)($_POST['order_date'] ?? ''));
+
+        $v = (new Validator())->date($rawDate, '受注日');
+        if ($v->fails()) {
+            Session::flash('warn', implode(' ', $v->errors()));
+            App::redirect('/sheets');
+        }
+        $orderDate = $rawDate !== '' ? $rawDate : null;
 
         if ($productName === '' && $productId <= 0) {
             Session::flash('warn', '商品名を入力してください。');
@@ -58,7 +201,7 @@ class SheetController
                         'INSERT INTO products (name, created_by, updated_by) VALUES (?,?,?)',
                         [$productName, Auth::id(), Auth::id()]
                     );
-                    OperationLog::write('create', 'products', (string)$productId, '原材料発注一覧から商品を追加：' . $productName);
+                    OperationLog::write('create', 'products', (string)$productId, '受注一覧から商品を追加：' . $productName);
                     $createdProduct = true;
                 }
             } elseif (!Db::value('SELECT id FROM products WHERE id = ? AND deleted_at IS NULL', [$productId])) {
@@ -67,9 +210,11 @@ class SheetController
                 App::redirect('/sheets');
             }
 
-            $id = Db::insert('INSERT INTO order_sheets (product_id, qty, created_by, updated_by) VALUES (?,?,?,?)',
-                             [$productId, $qty, Auth::id(), Auth::id()]);
-            OperationLog::write('create', 'order_sheets', (string)$id, '原材料発注一覧を作りました');
+            $id = Db::insert(
+                'INSERT INTO order_sheets (product_id, qty, order_date, created_by, updated_by) VALUES (?,?,?,?,?)',
+                [$productId, $qty, $orderDate, Auth::id(), Auth::id()]
+            );
+            OperationLog::write('create', 'order_sheets', (string)$id, '受注一覧を作成しました');
             $pdo->commit();
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {

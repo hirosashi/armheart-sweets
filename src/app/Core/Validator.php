@@ -37,6 +37,19 @@ class Validator
         return $this;
     }
 
+    public function date($value, string $label): self
+    {
+        if ($value === null || trim((string)$value) === '') {
+            return $this;
+        }
+        $s  = trim((string)$value);
+        $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $s);
+        if ($dt === false || $dt->format('Y-m-d') !== $s) {
+            $this->errors[] = $label . 'は正しい日付で入力してください。';
+        }
+        return $this;
+    }
+
     public function fails(): bool
     {
         return $this->errors !== [];
