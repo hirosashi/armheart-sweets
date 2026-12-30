@@ -346,7 +346,6 @@ class OrderSheetImport
                                'Excelの取り込み（' . ($d['stock_label'] ?: '在庫') . '）');
             }
         }
-        StockSync::seedSheet($sheetId);
         OperationLog::write('import', 'order_sheets', (string)$sheetId, 'Excelから原材料発注一覧を取り込みました：' . $d['file']);
         return $sheetId;
     }
