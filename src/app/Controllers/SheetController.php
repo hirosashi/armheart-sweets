@@ -8,6 +8,7 @@ use App\Core\Csrf;
 use App\Core\Db;
 use App\Core\OperationLog;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Core\View;
 use App\Core\Xlsx;
 use App\Services\OrderSheet;
@@ -114,20 +115,19 @@ class SheetController
 
         $id  = (int)($_POST['id'] ?? 0);
         $raw = trim((string)($_POST['order_date'] ?? ''));
-        $orderDate = null;
-        if ($raw !== '') {
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
-                if ($isAjax) {
-                    http_response_code(400);
-                    header('Content-Type: application/json; charset=UTF-8');
-                    echo json_encode(['ok' => false, 'error' => '日付の形式が正しくありません。'], JSON_UNESCAPED_UNICODE);
-                    return;
-                }
-                Session::flash('warn', '日付の形式が正しくありません。');
-                App::redirect('/sheets');
+        $v   = (new Validator())->date($raw, '受注日');
+        if ($v->fails()) {
+            $msg = implode(' ', $v->errors());
+            if ($isAjax) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['ok' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+                return;
             }
-            $orderDate = $raw;
+            Session::flash('warn', $msg);
+            App::redirect('/sheets');
         }
+        $orderDate = $raw !== '' ? $raw : null;
 
         $sheet = OrderSheet::find($id);
         if ($sheet === null) {
@@ -166,7 +166,13 @@ class SheetController
         $productName = mb_substr(trim((string)($_POST['product_name'] ?? '')), 0, 100);
         $qty         = max(0, (int)($_POST['qty'] ?? 0));
         $rawDate     = trim((string)($_POST['order_date'] ?? ''));
-        $orderDate   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) ? $rawDate : null;
+
+        $v = (new Validator())->date($rawDate, '受注日');
+        if ($v->fails()) {
+            Session::flash('warn', implode(' ', $v->errors()));
+            App::redirect('/sheets');
+        }
+        $orderDate = $rawDate !== '' ? $rawDate : null;
 
         if ($productName === '' && $productId <= 0) {
             Session::flash('warn', '商品名を入力してください。');
