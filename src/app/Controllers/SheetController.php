@@ -33,15 +33,40 @@ class SheetController
     public static function create(): void
     {
         self::guard('/sheets');
-        $productId = (int)($_POST['product_id'] ?? 0);
-        $qty       = max(0, (int)($_POST['qty'] ?? 0));
-        if (!Db::value('SELECT id FROM products WHERE id = ? AND deleted_at IS NULL', [$productId])) {
-            Session::flash('warn', '商品を選んでください。');
+        $productId   = (int)($_POST['product_id'] ?? 0);
+        $productName = mb_substr(trim((string)($_POST['product_name'] ?? '')), 0, 100);
+        $qty         = max(0, (int)($_POST['qty'] ?? 0));
+
+        if ($productName === '' && $productId <= 0) {
+            Session::flash('warn', '商品名を入力してください。');
             App::redirect('/sheets');
         }
+
         $pdo = Db::conn();
         $pdo->beginTransaction();
+        $createdProduct = false;
         try {
+            if ($productName !== '') {
+                $existingId = Db::value(
+                    'SELECT id FROM products WHERE name = ? AND deleted_at IS NULL LIMIT 1',
+                    [$productName]
+                );
+                if ($existingId) {
+                    $productId = (int)$existingId;
+                } else {
+                    $productId = Db::insert(
+                        'INSERT INTO products (name, created_by, updated_by) VALUES (?,?,?)',
+                        [$productName, Auth::id(), Auth::id()]
+                    );
+                    OperationLog::write('create', 'products', (string)$productId, '原材料発注一覧から商品を追加：' . $productName);
+                    $createdProduct = true;
+                }
+            } elseif (!Db::value('SELECT id FROM products WHERE id = ? AND deleted_at IS NULL', [$productId])) {
+                $pdo->rollBack();
+                Session::flash('warn', '商品を選んでください。');
+                App::redirect('/sheets');
+            }
+
             $id = Db::insert('INSERT INTO order_sheets (product_id, qty, created_by, updated_by) VALUES (?,?,?,?)',
                              [$productId, $qty, Auth::id(), Auth::id()]);
             OperationLog::write('create', 'order_sheets', (string)$id, '原材料発注一覧を作りました');
@@ -51,6 +76,9 @@ class SheetController
                 $pdo->rollBack();
             }
             throw $e;
+        }
+        if ($createdProduct) {
+            Session::flash('info', '新しい商品「' . $productName . '」を商品マスタに登録して作成しました。');
         }
         App::redirect('/sheets/show?id=' . $id);
     }
