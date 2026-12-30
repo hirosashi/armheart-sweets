@@ -283,5 +283,111 @@ document.addEventListener('click', function (e) {
         }
       });
     });
+
+    // 受注一覧：左テーブルと右カレンダーの行高同期・今週位置スクロール・受注日の即時保存＆マーク反映
+    var board = document.querySelector('.order-board');
+    if (board) {
+      var syncHeights = function () {
+        var leftHead = board.querySelector('.order-board-left thead');
+        var calHead = board.querySelector('.order-board-cal thead');
+        if (leftHead && calHead) {
+          leftHead.style.height = '';
+          var h = calHead.getBoundingClientRect().height;
+          if (h > 0) { leftHead.style.height = h + 'px'; }
+        }
+        var lRows = board.querySelectorAll('.order-board-left tbody tr');
+        var rRows = board.querySelectorAll('.order-board-cal tbody tr');
+        for (var i = 0; i < lRows.length && i < rRows.length; i++) {
+          lRows[i].style.height = '';
+          rRows[i].style.height = '';
+          var rh = Math.max(lRows[i].getBoundingClientRect().height, rRows[i].getBoundingClientRect().height);
+          if (rh > 0) {
+            lRows[i].style.height = rh + 'px';
+            rRows[i].style.height = rh + 'px';
+          }
+        }
+      };
+      syncHeights();
+      window.addEventListener('resize', syncHeights);
+
+      var calWrap = board.querySelector('.order-board-cal');
+      var curTh = calWrap ? calWrap.querySelector('th.is-current') : null;
+      if (calWrap && curTh) {
+        calWrap.scrollLeft = Math.max(0, curTh.offsetLeft - 60);
+      }
+
+      var updateUrl = board.getAttribute('data-order-date-url') || '';
+      var csrfToken = board.getAttribute('data-csrf') || '';
+      var formatShort = function (ymd) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+        return m ? (parseInt(m[2], 10) + '/' + parseInt(m[3], 10)) : '';
+      };
+
+      board.querySelectorAll('input.js-order-date').forEach(function (input) {
+        input.addEventListener('change', function () {
+          var sid = input.getAttribute('data-sheet-id');
+          var val = input.value.trim();
+          var body = new URLSearchParams();
+          body.append('_token', csrfToken);
+          body.append('id', sid);
+          body.append('order_date', val);
+
+          input.classList.add('is-saving');
+          input.classList.remove('is-saved');
+
+          fetch(updateUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/json'
+            },
+            body: body.toString(),
+            credentials: 'same-origin'
+          }).then(function (res) {
+            if (!res.ok) { throw new Error('HTTP ' + res.status); }
+            return res.json();
+          }).then(function (data) {
+            input.classList.remove('is-saving');
+            if (!data || !data.ok) {
+              window.alert((data && data.error) || '受注日の保存に失敗しました。');
+              return;
+            }
+            input.classList.add('is-saved');
+            var calRow = board.querySelector('.order-board-cal tbody tr[data-sheet-id="' + sid + '"]');
+            if (!calRow) { return; }
+            var matchedCell = null;
+            calRow.querySelectorAll('td.cal-cell').forEach(function (td) {
+              td.classList.remove('has-mark');
+              td.innerHTML = '';
+              var s = td.getAttribute('data-week-start');
+              var e = td.getAttribute('data-week-end');
+              if (val && s && e && val >= s && val <= e) {
+                td.classList.add('has-mark');
+                var span = document.createElement('span');
+                span.className = 'cal-mark';
+                span.textContent = formatShort(val);
+                span.title = '受注日：' + val.replace(/-/g, '/');
+                td.appendChild(span);
+                matchedCell = td;
+              }
+            });
+            if (val && !matchedCell) {
+              // カレンダー表示範囲外の日付が入力された場合は再読み込みして範囲を広げる
+              window.location.reload();
+              return;
+            }
+            if (matchedCell && calWrap) {
+              var left = matchedCell.offsetLeft - Math.floor(calWrap.clientWidth / 2) + Math.floor(matchedCell.offsetWidth / 2);
+              calWrap.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+            }
+            syncHeights();
+          }).catch(function () {
+            input.classList.remove('is-saving');
+            window.alert('受注日の保存に失敗しました。画面を再読み込みしてお試しください。');
+          });
+        });
+      });
+    }
   });
 })();

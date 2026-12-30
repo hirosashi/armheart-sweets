@@ -453,3 +453,68 @@ fieldset.plain{border:0; padding:0; margin:0; min-width:0}
 .order-group-body .table th:first-child,.order-group-body .table td:first-child{border-left:0}
 .order-group-body .table th:last-child,.order-group-body .table td:last-child{border-right:0}
 .order-group-body .table tbody tr:last-child td{border-bottom:0}
+
+/* 受注一覧：左50%テーブル＋右50%週単位カレンダー（ドラッグ横スライド） */
+.order-board{
+  display:flex; align-items:stretch; width:100%;
+  border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#fff;
+  margin-bottom:16px;
+}
+.order-board-left{
+  flex:0 0 50%; width:50%; min-width:0;
+  border-right:2px solid var(--navy);
+  overflow-x:auto;
+}
+.order-board-cal{
+  flex:0 0 50%; width:50%; min-width:0;
+  overflow-x:auto;
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+.order-board-cal::-webkit-scrollbar{display:none}
+.order-board-table, .order-cal-table{
+  border:0; margin:0;
+}
+.order-board-table th, .order-board-table td,
+.order-cal-table th, .order-cal-table td{
+  padding:5px 7px; font-size:13px; vertical-align:middle;
+}
+.order-board-table th:first-child, .order-board-table td:first-child,
+.order-cal-table th:first-child, .order-cal-table td:first-child{border-left:0}
+.order-board-table th:last-child, .order-board-table td:last-child,
+.order-cal-table th:last-child, .order-cal-table td:last-child{border-right:0}
+.order-board-table tbody tr:last-child td,
+.order-cal-table tbody tr:last-child td{border-bottom:0}
+.order-board-table .col-odate{width:128px; white-space:nowrap}
+.order-board-table .col-qty{width:68px; white-space:nowrap}
+.order-board-table .col-ord{width:84px; white-space:nowrap}
+.order-board-table input.js-order-date{
+  width:118px; padding:2px 4px; font-size:12px;
+  border:1px solid var(--line); border-radius:4px; background:#FFFDF2;
+}
+.order-board-table input.js-order-date.is-saving{opacity:.6}
+.order-board-table input.js-order-date.is-saved{border-color:#2E7D32; background:#EDF7ED}
+.order-cal-table{width:max-content; min-width:100%}
+.order-cal-table .cal-month-row th{
+  text-align:center; font-size:12px; padding:4px 6px;
+  background:#244B73; color:#fff; border-color:#3A648F;
+}
+.order-cal-table .cal-week-row th{
+  min-width:56px; width:56px; text-align:center; font-size:11px; padding:4px 3px;
+  white-space:nowrap;
+}
+.order-cal-table th.is-current{background:#34699A; color:#FFF7CC}
+.order-cal-table td.cal-cell{
+  min-width:56px; width:56px; text-align:center; padding:4px 2px;
+  white-space:nowrap;
+}
+.order-cal-table td.cal-cell.is-current{background:#F5F9FF}
+.order-cal-table td.cal-cell.has-mark{background:#EBF4FF}
+.cal-mark{
+  display:inline-block; padding:2px 6px; border-radius:10px;
+  background:var(--navy); color:#fff; font-size:11px; font-weight:bold; line-height:1.3;
+}
+@media (max-width: 900px){
+  .order-board{flex-direction:column}
+  .order-board-left, .order-board-cal{flex:0 0 auto; width:100%; border-right:0}
+  .order-board-left{border-bottom:2px solid var(--navy)}
+}
