@@ -324,7 +324,6 @@ document.addEventListener('click', function (e) {
       };
 
       board.querySelectorAll('input.js-order-date').forEach(function (input) {
-        input.dataset.savedValue = input.value.trim();
         input.addEventListener('change', function () {
           // 年だけ消す等の部分入力途中は badInput になるため、保存済みの受注日を消さないよう送信しない
           if (input.validity && input.validity.badInput) {
@@ -332,9 +331,6 @@ document.addEventListener('click', function (e) {
           }
           var sid = input.getAttribute('data-sheet-id');
           var val = input.value.trim();
-          if (val === (input.dataset.savedValue || '')) {
-            return;
-          }
           var body = new URLSearchParams();
           body.append('_token', csrfToken);
           body.append('id', sid);
@@ -361,7 +357,6 @@ document.addEventListener('click', function (e) {
               window.alert((data && data.error) || '受注日の保存に失敗しました。');
               return;
             }
-            input.dataset.savedValue = val;
             input.classList.add('is-saved');
             var calRow = board.querySelector('.order-board-cal tbody tr[data-sheet-id="' + sid + '"]');
             if (!calRow) { return; }
