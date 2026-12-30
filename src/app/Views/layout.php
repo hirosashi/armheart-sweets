@@ -45,7 +45,7 @@ foreach ($menuSetup as $m) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= View::e(($title ?? '') !== '' ? $title . '｜' : '') ?><?= View::e(App::config('app_name')) ?></title>
-<link rel="stylesheet" href="<?= View::e(App::url('/assets/css/app.css')) ?>">
+<link rel="stylesheet" href="<?= View::e(App::url('/assets/css/app.css')) ?>?v=<?= (int)@filemtime(__DIR__ . '/../../assets/css/app.css') ?>">
 </head>
 <body>
 <header class="topbar">
@@ -87,6 +87,6 @@ foreach ($menuSetup as $m) {
 <footer class="footer">
   <?= View::e(App::config('app_name')) ?>　|　<?= View::e(Clock::dt(Clock::now())) ?>（日本時間）
 </footer>
-<script src="<?= View::e(App::url('/assets/js/app.js')) ?>"></script>
+<script src="<?= View::e(App::url('/assets/js/app.js')) ?>?v=<?= (int)@filemtime(__DIR__ . '/../../assets/js/app.js') ?>"></script>
 </body>
 </html>

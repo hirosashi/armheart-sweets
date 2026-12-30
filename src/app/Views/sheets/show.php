@@ -55,7 +55,7 @@ $diffCell = static function (array $r): string {
 <div class="sheet-wrap">
 <table class="table sheet">
   <thead><tr>
-    <th>部位名</th><th>発注先</th><th>原材料名</th><th>１B配合量</th><th>使用数</th><th>発注単位</th><th>必要数</th>
+    <th class="col-part">部位名</th><th>発注先</th><th>原材料名</th><th>１B配合量</th><th>使用数</th><th>発注単位</th><th>必要数</th>
     <th>発注数</th><th>単位</th><th>発注日</th><th>納品日</th><th>状態</th><th>保管配送</th><th>在庫</th><th>過不足</th><th>外す</th>
   </tr></thead>
   <tbody>
@@ -70,7 +70,7 @@ $diffCell = static function (array $r): string {
           <?php if ($own): ?>
             <td class="in"><input type="text" name="mat[<?= $mid ?>][vendor]" value="<?= View::e($r['vendor_name']) ?>" list="dl-vendors" class="w-100"></td>
           <?php else: ?><td class="auto"><?= View::e($r['vendor_name']) ?></td><?php endif; ?>
-          <td><a href="<?= View::e(App::url('/materials/edit?id=' . $mid)) ?>"><?= View::e($r['name']) ?></a>
+          <td class="col-mat"><a href="<?= View::e(App::url('/materials/edit?id=' . $mid)) ?>"><?= View::e($r['name']) ?></a>
             <button type="button" class="btn btn-plain btn-small js-split" data-key="<?= View::e($key) ?>">＋分けて発注</button></td>
           <td class="in num"><input type="number" step="any" min="0" name="pm[<?= $pid ?>][<?= $mid ?>][qty]" value="<?= $raw($r['batch_qty'], 3) ?>" class="w-80"></td>
           <td class="auto num"><?= $n($r['use_qty'], 1) ?> <?= View::e($r['unit']) ?></td>
@@ -128,7 +128,7 @@ $diffCell = static function (array $r): string {
       <?php if ($k === 0): ?>
         <?php if ($own): ?><td class="in"><input type="text" name="mat[<?= $mid ?>][vendor]" value="<?= View::e($r['vendor_name']) ?>" list="dl-vendors" class="w-100"></td>
         <?php else: ?><td class="auto"><?= View::e($r['vendor_name']) ?></td><?php endif; ?>
-        <td><a href="<?= View::e(App::url('/materials/edit?id=' . $mid)) ?>"><?= View::e($r['name']) ?></a>
+        <td class="col-mat"><a href="<?= View::e(App::url('/materials/edit?id=' . $mid)) ?>"><?= View::e($r['name']) ?></a>
           <button type="button" class="btn btn-plain btn-small js-split" data-key="<?= View::e($key) ?>">＋分けて発注</button></td>
         <td class="in"><input type="text" name="pack[<?= (int)$r['sp_id'] ?>][purpose]" value="<?= View::e($r['purpose']) ?>" class="w-200"></td>
         <td class="in num"><input type="number" step="any" min="0" name="pack[<?= (int)$r['sp_id'] ?>][use_qty]" value="<?= $raw($r['use_qty'], 3) ?>" class="w-80"></td>

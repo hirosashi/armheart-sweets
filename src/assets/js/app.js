@@ -186,3 +186,66 @@ document.addEventListener('click', function (e) {
     tr.querySelector('input').focus();
   });
 })();
+
+// 原材料発注一覧：表自体をドラッグして横スライドできるようにする
+(function () {
+  var INTERACTIVE = 'input, select, textarea, button, a, label';
+
+  function updateHints(wrap) {
+    wrap.classList.toggle('is-scrollable', wrap.scrollWidth > wrap.clientWidth + 1);
+  }
+
+  function bindDragScroll(wrap) {
+    var down = false;
+    var dragging = false;
+    var startX = 0;
+    var startScroll = 0;
+
+    wrap.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) { return; }
+      if (e.target.closest && e.target.closest(INTERACTIVE)) { return; }
+      if (wrap.scrollWidth <= wrap.clientWidth + 1) { return; }
+      down = true;
+      dragging = false;
+      startX = e.clientX;
+      startScroll = wrap.scrollLeft;
+    });
+
+    window.addEventListener('mousemove', function (e) {
+      if (!down) { return; }
+      var dx = e.clientX - startX;
+      if (!dragging && Math.abs(dx) > 4) {
+        dragging = true;
+        wrap.classList.add('is-dragging');
+      }
+      if (dragging) {
+        e.preventDefault();
+        wrap.scrollLeft = startScroll - dx;
+        updateHints(wrap);
+      }
+    });
+
+    function endDrag() {
+      if (!down) { return; }
+      down = false;
+      if (dragging) {
+        dragging = false;
+        wrap.classList.remove('is-dragging');
+      }
+    }
+
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('blur', endDrag);
+    wrap.addEventListener('scroll', function () { updateHints(wrap); }, { passive: true });
+    updateHints(wrap);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var wraps = document.querySelectorAll('.sheet-wrap');
+    if (!wraps.length) { return; }
+    wraps.forEach(bindDragScroll);
+    window.addEventListener('resize', function () {
+      wraps.forEach(updateHints);
+    });
+  });
+})();
