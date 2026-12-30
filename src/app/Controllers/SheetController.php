@@ -44,7 +44,6 @@ class SheetController
         try {
             $id = Db::insert('INSERT INTO order_sheets (product_id, qty, created_by, updated_by) VALUES (?,?,?,?)',
                              [$productId, $qty, Auth::id(), Auth::id()]);
-            StockSync::syncSheet($id);
             OperationLog::write('create', 'order_sheets', (string)$id, '原材料発注一覧を作りました');
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -175,7 +174,6 @@ class SheetController
                 'UPDATE order_sheets SET deleted_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL',
                 [Clock::now(), Auth::id(), $id]
             );
-            StockSync::syncSheet($id);
             OperationLog::write('delete', 'order_sheets', (string)$id, '原材料発注一覧を削除しました：' . $sheet['product_name']);
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -375,7 +373,6 @@ class SheetController
                   WHERE pp.product_id = ? AND pp.batch_pieces > 0 AND p.batch_total_qty > 0 AND pp.use_pieces > 0',
                 [$productId]
             );
-            StockSync::syncSheet($id);
             $pdo->commit();
         } catch (\Throwable $e) {
             $pdo->rollBack();
